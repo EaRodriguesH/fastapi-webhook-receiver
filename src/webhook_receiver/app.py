@@ -5,7 +5,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
-from fastapi import FastAPI, Header, HTTPException, Query, Request
+from fastapi import FastAPI, Header, HTTPException, Path, Query, Request
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -97,8 +97,8 @@ def create_app(
 
     @app.post("/webhooks/{source}")
     async def receive_webhook(
-        source: str,
         request: Request,
+        source: str = Path(..., min_length=1, max_length=64),
         x_webhook_signature: str | None = Header(default=None),
         x_webhook_timestamp: str | None = Header(default=None),
         x_event_id: str | None = Header(default=None),
@@ -253,5 +253,3 @@ def create_app(
 
     return app
 
-
-app = create_app()

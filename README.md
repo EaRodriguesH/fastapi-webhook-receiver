@@ -31,11 +31,31 @@ pip install -e ".[dev]"
 pytest -v
 ```
 
-Para subir localmente:
+Para subir localmente (a variável `WEBHOOK_SECRET` é obrigatória):
 
 ```bash
-# Opcional: defina WEBHOOK_SECRET e DATABASE_URL antes de subir
-uvicorn webhook_receiver.app:app --reload --port 8000
+# Windows (PowerShell)
+$env:WEBHOOK_SECRET = "seu-segredo-local"
+uvicorn webhook_receiver.app:create_app --factory --reload --port 8000
+
+# Linux / macOS
+# WEBHOOK_SECRET="seu-segredo-local" uvicorn webhook_receiver.app:create_app --factory --reload --port 8000
+```
+
+### Exemplo de envio assinado
+
+A assinatura é `sha256=HMAC_SHA256(WEBHOOK_SECRET, "{timestamp}.{raw_body}")`:
+
+```bash
+TS=$(date +%s)
+BODY='{"event_id":"evt-001","event_type":"order.paid","data":{"order_id":"ord-1"}}'
+SIG="sha256=$(printf '%s.%s' "$TS" "$BODY" | openssl dgst -sha256 -hmac "$WEBHOOK_SECRET" -r | cut -d' ' -f1)"
+
+curl -X POST http://localhost:8000/webhooks/store \
+  -H "Content-Type: application/json" \
+  -H "X-Webhook-Timestamp: $TS" \
+  -H "X-Webhook-Signature: $SIG" \
+  -d "$BODY"
 ```
 
 ## Decisões técnicas e limitações assumidas

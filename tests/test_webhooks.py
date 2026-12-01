@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 from webhook_receiver.app import create_app
@@ -43,6 +44,20 @@ def _signed_headers(
     if event_id is not None:
         headers["X-Event-Id"] = event_id
     return headers
+
+
+def test_from_env_requires_non_empty_webhook_secret(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("WEBHOOK_SECRET", raising=False)
+    with pytest.raises(ValueError, match="WEBHOOK_SECRET"):
+        Settings.from_env()
+
+    monkeypatch.setenv("WEBHOOK_SECRET", "   ")
+    with pytest.raises(ValueError, match="WEBHOOK_SECRET"):
+        Settings.from_env()
+
+    monkeypatch.setenv("WEBHOOK_SECRET", "configured-secret")
+    cfg = Settings.from_env()
+    assert cfg.webhook_secret == "configured-secret"
 
 
 def test_rejects_missing_invalid_and_expired_signatures(tmp_path: Path) -> None:
